@@ -1,6 +1,6 @@
 // What a visitor without AI Wallet is offered on a phone, in the connect window and in a module: Safari on an
 // iPhone gets the AI Wallet app, another iPhone browser hands the page to Safari or to the app, Firefox for
-// Android adds the wallet from Firefox Add-ons, and a web view on Android keeps the wallet's page. Chrome on
+// Android adds the wallet from Firefox Add-ons, and web views get the wallet's install page. Chrome on
 // Android uses the TensorPass app (androidLocalConnection.e2e.ts). A question sent before the hand over to Safari
 // rides in the Safari link's fragment and comes back in Safari as a draft the visitor sends.
 
@@ -120,6 +120,46 @@ test.describe('Chrome on an iPhone with iOS 16', () => {
     await expect(dialog.getByText('Continue in AI Wallet')).toBeVisible();
     await expect(dialog.getByRole('link')).toHaveCount(1);
     await expect(dialog.getByRole('link', { name: 'Open in AI Wallet' })).toBeVisible();
+  });
+});
+
+const INSTAGRAM_IOS =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 27_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) '
+  + 'Mobile/24A437 Instagram 459.0.0.32.64 (iPhone13,3; iOS 27_2; en_US; en; '
+  + 'scale=3.00; 1170x2532; IABMV/1; 1137873095) Safari/604.1';
+const WEBVIEW_IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_2 like Mac OS X) '
+  + 'AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/24A437';
+const IOS_INSTALL_URL = 'https://tensorpass.app/wallet?browser=safari';
+
+test.describe('Inside Instagram on an iPhone', () => {
+  test.use(phone(IPHONE, INSTAGRAM_IOS));
+
+  test('the connect window offers the wallet page with its App Store button', async ({ page }) => {
+    const dialog = await openConnectWindow(page);
+    await expect(dialog.getByRole('link', { name: 'Install AI Wallet' })).toHaveAttribute('href', IOS_INSTALL_URL);
+    await expect(dialog.getByRole('link')).toHaveCount(1);
+  });
+
+  test('the inline chat and Web Component use the same install destination', async ({ page }) => {
+    await page.goto('/?module=inline');
+    await expect(page.getByRole('link', { name: 'Install AI Wallet' })).toHaveAttribute('href', IOS_INSTALL_URL);
+    await expect(page.getByRole('link', { name: 'Open in Safari' })).toHaveCount(0);
+
+    await page.goto('/elements.html');
+    const chat = page.locator('aiconnect-chat[variant=inline]');
+    await expect(chat.getByRole('link', { name: 'Install AI Wallet' }).first())
+      .toHaveAttribute('href', IOS_INSTALL_URL);
+    await expect(chat.getByRole('link', { name: 'Open in Safari' })).toHaveCount(0);
+  });
+});
+
+test.describe('Inside a plain iPhone web view', () => {
+  test.use(phone(IPHONE, WEBVIEW_IOS));
+
+  test('the connect window sends visitors to the same install page even without an app name', async ({ page }) => {
+    const dialog = await openConnectWindow(page);
+    await expect(dialog.getByRole('link', { name: 'Install AI Wallet' })).toHaveAttribute('href', IOS_INSTALL_URL);
+    await expect(dialog.getByRole('link')).toHaveCount(1);
   });
 });
 
