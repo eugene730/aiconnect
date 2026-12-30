@@ -5,9 +5,9 @@
 // universal link on tensorpass.app that carries the page's address. A web view inside an iPhone app, such as
 // Instagram's in-app browser, gets the universal link alone, since Safari's scheme does nothing there. On
 // Android, Chrome and the other Chromium browsers use the TensorPass app on the phone over the local connection
-// (localConnection/), and Firefox adds the wallet from Firefox Add-ons. A web view inside another app can
-// neither hand the page over nor take an extension, so a web view and any other Android browser get the wallet's
-// page. An Android browser that asks for desktop sites still gets its Android route. An iPad gets the iPhone's
+// (localConnection/), and Firefox adds the wallet from Firefox Add-ons. A web view inside an Android app can
+// neither hand the page over nor take an extension, so such a web view and any other Android browser get the
+// wallet's page. An Android browser that asks for desktop sites still gets its Android route. An iPad gets the iPhone's
 // route even when it presents itself as a Mac, which iPadOS does by default since version 13.
 
 import { ANDROID_PLATFORM, browserOf, walletInstallUrl, visitorSignals } from './visitorBrowser.ts';
@@ -39,10 +39,6 @@ const IOS_VERSION = /\bOS (\d+)_\d+/;
 // user agent on iOS, since brave-core #33953 of February 2026, is Safari's with ` Brave` appended and no
 // version after the name, which a `Brave/` token would miss.
 const OTHER_IOS_BROWSER = /\b(CriOS|FxiOS|EdgiOS|OPiOS|OPT|GSA|DuckDuckGo|Ddg|YaBrowser|Focus)\/|\bBrave\b/;
-// Safari and the browsers that build on its user agent send `Version/`. A web view inside an iPhone app sends
-// the user agent of the system's WebKit without it, sometimes with the app's name and `Safari/604.1` appended,
-// as Instagram's in-app browser does.
-const SAFARI_VERSION = /\bVersion\/[\d.]+/;
 
 // The route sorts Android's browsers into these four kinds.
 export type AndroidBrowser = 'chromium' | 'firefox' | 'webview' | 'other';
@@ -110,17 +106,6 @@ export function iosBrowserOf(userAgent: string, touchPoints = 0, brave = false):
 }
 
 /**
- * `isIosWebView` tells whether an iPhone or iPad user agent comes from a web view inside another app: it carries
- * no `Version/` token and names none of the browsers of `OTHER_IOS_BROWSER`. Such a web view cannot hand the page
- * to Safari, as `x-safari-https://` does nothing there, but it opens the universal link: the AI Wallet app when it
- * is installed, otherwise the page on tensorpass.app with its App Store button. `brave` is Brave's own
- * `navigator.brave`, which marks a browser whatever its user agent.
- */
-function isIosWebView(userAgent: string, brave = false): boolean {
-  return !brave && !SAFARI_VERSION.test(userAgent) && !OTHER_IOS_BROWSER.test(userAgent);
-}
-
-/**
  * `walletAppLink` returns the address that opens the page in the AI Wallet app. When the app is missing, the
  * same address opens the page on tensorpass.app.
  */
@@ -159,7 +144,10 @@ export function walletRouteOf(signals: BrowserSignals, pageUrl: string): WalletR
       ...(MAC.test(signals.userAgent) ? { appBrowserUrl: walletAppLink(pageUrl) } : {}),
     };
   }
-  const handsToSafari = ios.version >= SAFARI_SCHEME_SINCE && !isIosWebView(signals.userAgent, signals.brave);
+  // A web view inside an iPhone or iPad app cannot hand the page to Safari, as `x-safari-https://` does nothing
+  // there, but it opens the universal link: the AI Wallet app when it is installed, otherwise the page on
+  // tensorpass.app with its App Store button.
+  const handsToSafari = ios.version >= SAFARI_SCHEME_SINCE && !ios.webView;
   const safariUrl = handsToSafari ? safariLink(pageUrl) : null;
   return { kind: 'iphoneBrowser', safariUrl, appUrl: walletAppLink(pageUrl) };
 }
