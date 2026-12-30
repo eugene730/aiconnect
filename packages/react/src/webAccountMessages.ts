@@ -16,6 +16,9 @@ export interface WebAccountMessages {
   signInWith?: string;
   signingInTitle: string;
   signingInText: string;
+  // The step's main button, which brings the sign in window back in front of the page. Optional, so a site that words
+  // the step for an earlier version goes on typechecking; a word left out takes the built in one.
+  showWindow?: string;
   cancel: string;
   answers: Record<WebAccountId, string>;
   // Under the account that answers: where the sign in lives, and who can read it.
@@ -35,7 +38,7 @@ export interface WebAccountMessages {
 }
 
 // Every word of a language, once the site's words are laid over the built in ones.
-export type WebAccountWords = WebAccountMessages & { connect: ConnectChoiceMessages };
+export type WebAccountWords = WebAccountMessages & { connect: ConnectChoiceMessages; showWindow: string };
 
 // `{count}` stands for the free answers left. `used`, `busy` and `refused` say why the free answers ended, before the
 // invitation to sign in.
@@ -67,6 +70,7 @@ const en: WebAccountWords = {
   connect: builtInConnectMessages.en,
   signingInTitle: 'Continue in the {account} window',
   signingInText: 'Sign in there. This page continues on its own.',
+  showWindow: 'Show the window',
   cancel: 'Cancel',
   answers: { tensorpass: 'Your TensorPass plan answers', openrouter: 'Your OpenRouter account answers' },
   storedText: 'This site keeps your sign in in this browser, and the site\'s scripts can read it. The AI Wallet '
@@ -93,8 +97,8 @@ const en: WebAccountWords = {
     failed: 'TensorPass did not send its plans. Try again.',
   },
   free: {
-    intro: 'This site answers your first few questions for free, with no sign in. Free AI models write the answers, '
-      + 'and their providers may use your question for training.',
+    intro: 'Ask here with no sign in. Free answers depend on availability. Free AI models write them, and their '
+      + 'providers may use your question for training.',
     left: '{count} free answers left on this site',
     leftOne: '1 free answer left on this site',
     title: 'Keep the conversation going',
@@ -108,6 +112,7 @@ const fr: WebAccountWords = {
   connect: builtInConnectMessages.fr,
   signingInTitle: 'Continuez dans la fenêtre {account}',
   signingInText: 'Connectez-vous dans cette fenêtre. Cette page continue toute seule.',
+  showWindow: 'Afficher la fenêtre',
   cancel: 'Annuler',
   answers: { tensorpass: 'Votre abonnement TensorPass répond', openrouter: 'Votre compte OpenRouter répond' },
   storedText: 'Ce site garde votre connexion dans ce navigateur, et ses scripts peuvent la lire. L\'extension AI '
@@ -135,8 +140,9 @@ const fr: WebAccountWords = {
     failed: 'TensorPass n\'a pas envoyé ses abonnements. Réessayez.',
   },
   free: {
-    intro: 'Ce site répond gratuitement à vos premières questions, sans connexion. Des modèles d\'IA gratuits rédigent '
-      + 'les réponses, et leurs fournisseurs peuvent utiliser votre question pour entraîner leurs modèles.',
+    intro: 'Posez votre question ici, sans connexion. Les réponses gratuites dépendent de leur disponibilité. Des '
+      + 'modèles d\'IA gratuits les rédigent, et leurs fournisseurs peuvent utiliser votre question pour entraîner '
+      + 'leurs modèles.',
     left: 'Encore {count} réponses gratuites sur ce site',
     leftOne: 'Encore 1 réponse gratuite sur ce site',
     title: 'Continuez la conversation',
@@ -150,6 +156,7 @@ const he: WebAccountWords = {
   connect: builtInConnectMessages.he,
   signingInTitle: 'המשיכו בחלון של {account}',
   signingInText: 'התחברו בחלון הזה. הדף ימשיך מעצמו.',
+  showWindow: 'הצגת החלון',
   cancel: 'ביטול',
   answers: { tensorpass: 'המנוי שלכם ב TensorPass עונה', openrouter: 'החשבון שלכם ב OpenRouter עונה' },
   storedText: 'האתר שומר את ההתחברות שלכם בדפדפן הזה, והסקריפטים של האתר יכולים לקרוא אותה. התוסף AI Wallet '
@@ -176,8 +183,8 @@ const he: WebAccountWords = {
     failed: 'TensorPass לא שלח את המנויים. נסו שוב.',
   },
   free: {
-    intro: 'האתר הזה עונה בחינם על השאלות הראשונות שלכם, בלי להתחבר. מודלים חינמיים של בינה מלאכותית כותבים את '
-      + 'התשובות, והספקים שלהם עשויים להשתמש בשאלה שלכם לאימון המודלים שלהם.',
+    intro: 'אפשר לשאול כאן בלי להתחבר. תשובות החינם תלויות בזמינות. מודלים חינמיים של בינה מלאכותית כותבים אותן, '
+      + 'והספקים שלהם עשויים להשתמש בשאלה שלכם לאימון המודלים שלהם.',
     left: 'נותרו {count} תשובות חינמיות באתר הזה',
     leftOne: 'נותרה תשובה חינמית אחת באתר הזה',
     title: 'המשיכו את השיחה',
@@ -191,6 +198,7 @@ const ar: WebAccountWords = {
   connect: builtInConnectMessages.ar,
   signingInTitle: 'تابع في نافذة {account}',
   signingInText: 'سجّل الدخول في تلك النافذة. ستتابع هذه الصفحة من تلقاء نفسها.',
+  showWindow: 'إظهار النافذة',
   cancel: 'إلغاء',
   answers: { tensorpass: 'اشتراكك في TensorPass يجيب', openrouter: 'حسابك في OpenRouter يجيب' },
   storedText: 'يحتفظ هذا الموقع بتسجيل دخولك في هذا المتصفح، ويمكن لنصوص الموقع البرمجية قراءته. تحتفظ إضافة '
@@ -217,7 +225,7 @@ const ar: WebAccountWords = {
     failed: 'لم يرسل TensorPass اشتراكاته. أعد المحاولة.',
   },
   free: {
-    intro: 'يجيب هذا الموقع مجانًا عن أسئلتك الأولى، دون تسجيل الدخول. تكتب الإجابات نماذج ذكاء اصطناعي مجانية، وقد '
+    intro: 'اسأل هنا دون تسجيل الدخول. تعتمد الإجابات المجانية على التوفر. تكتبها نماذج ذكاء اصطناعي مجانية، وقد '
       + 'يستخدم مزوّدوها سؤالك في تدريب نماذجهم.',
     left: 'تبقّى لك {count} من الإجابات المجانية على هذا الموقع',
     leftOne: 'تبقّت لك إجابة مجانية واحدة على هذا الموقع',
@@ -232,6 +240,7 @@ const zh: WebAccountWords = {
   connect: builtInConnectMessages.zh,
   signingInTitle: '在 {account} 窗口中继续',
   signingInText: '请在那个窗口中登录。此页面会自动继续。',
+  showWindow: '显示窗口',
   cancel: '取消',
   answers: { tensorpass: '你的 TensorPass 订阅正在回答', openrouter: '你的 OpenRouter 账户正在回答' },
   storedText: '这个网站把你的登录保存在此浏览器中，网站的脚本可以读取它。AI Wallet 扩展把它的账户保存在网站无法触及的地方。',
@@ -256,7 +265,7 @@ const zh: WebAccountWords = {
     failed: 'TensorPass 没有发送订阅信息。请重试。',
   },
   free: {
-    intro: '本网站免费回答你的前几个问题，无需登录。回答由免费的 AI 模型撰写，其提供商可能会将你的问题用于训练模型。',
+    intro: '无需登录即可在这里提问。免费回答视可用情况而定。回答由免费的 AI 模型撰写，其提供商可能会将你的问题用于训练模型。',
     left: '本网站还剩 {count} 个免费回答',
     leftOne: '本网站还剩 1 个免费回答',
     title: '继续这段对话',

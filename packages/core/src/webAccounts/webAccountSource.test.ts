@@ -204,6 +204,27 @@ test('focus back with the popup gone leaves the waiting step, and a late answer 
   assert.equal(opener.store.read()?.account, 'openrouter');
 });
 
+test('Show the window brings the open sign in window to the front, and answers false once it is gone', async () => {
+  const browser = installBrowser({ href: `${ORIGIN}/` });
+  const { web } = source();
+  assert.equal(web.showWindow(), false, 'no sign in, no window');
+  await web.signIn('openrouter');
+  assert.equal(web.showWindow(), true);
+  assert.equal(browser.popups[0].focused, 1);
+  // A provider page that cuts the popup from its opener makes it read as closed.
+  browser.popups[0].closed = true;
+  assert.equal(web.showWindow(), false);
+  assert.equal(browser.popups[0].focused, 1);
+  web.cancel();
+});
+
+test('a sign in that left in the tab itself has no window to show', async () => {
+  installBrowser({ href: `${ORIGIN}/`, popups: false });
+  const { web } = source();
+  await web.signIn('openrouter');
+  assert.equal(web.showWindow(), false);
+});
+
 const CALLBACK = '/aiconnect/callback';
 
 test('a popup that returns to the site\'s callback page hands its answer over and closes there', async () => {
@@ -244,6 +265,61 @@ test('a callback page with no sign in waiting leaves the page alone, and a forei
   assert.equal(finishSignIn(), 'none');
   const web = source(undefined, undefined, 'https://evil.example/callback').web;
   assert.throws(() => web.signIn('openrouter'), /origin/);
+});
+
+// OpenRouter's Deny as #1956 recorded it: the window comes back to the callback address with no parameter at all.
+test('OpenRouter\'s bare return to the callback page in the site\'s popup is the visitor\'s refusal', async () => {
+  const browser = installBrowser({ href: `${ORIGIN}/books?page=2` });
+  const opener = source(undefined, undefined, CALLBACK);
+  await opener.web.signIn('openrouter');
+  Object.assign(window.opener, { location: { origin: ORIGIN } });
+  location.href = `${ORIGIN}${CALLBACK}`;
+  assert.equal(finishSignIn(), 'window');
+  assert.equal(browser.closedSelf, 1);
+  const back = await until(opener.changes, 'noWallet');
+  assert.equal(back.status === 'noWallet' && back.signInFailure?.reason, 'declined');
+  assert.equal(windowMark(), null);
+});
+
+test('a bare callback page reads no refusal outside the site\'s popup, or for a TensorPass sign in', async () => {
+  const browser = installBrowser({ href: `${ORIGIN}/books` });
+  const opener = source(undefined, undefined, CALLBACK);
+  await opener.web.signIn('openrouter');
+  location.href = `${ORIGIN}${CALLBACK}`;
+  // A tab the visitor opened has no opener, and the page of another origin that opened one cannot be read.
+  Object.assign(window, { opener: null });
+  assert.equal(finishSignIn(), 'none');
+  const foreign = Object.defineProperty({}, 'location', { get: () => {
+    throw new DOMException('Blocked a frame with origin', 'SecurityError');
+  } });
+  Object.assign(window, { opener: foreign });
+  assert.equal(finishSignIn(), 'none');
+  // TensorPass sends `error` with its refusal, so its bare return is no answer.
+  Object.assign(window, { opener: { location: { origin: ORIGIN } } });
+  await opener.web.signIn('tensorpass');
+  assert.equal(finishSignIn(), 'none');
+  assert.equal(opener.web.state().status, 'signingIn');
+  assert.equal(browser.closedSelf, 0);
+  opener.web.cancel();
+});
+
+test('OpenRouter\'s bare return to the callback page in the tab that left for it is a refusal', async () => {
+  const browser = installBrowser({ href: `${ORIGIN}/books?page=2`, popups: false });
+  const store = new WebAccountStore(mapStorage());
+  await source(store, undefined, CALLBACK).web.signIn('openrouter');
+  // Another page of the site, as a Back to it, takes nothing.
+  location.href = `${ORIGIN}/books`;
+  assert.equal(finishSignIn(), 'none');
+  location.href = `${ORIGIN}${CALLBACK}`;
+  assert.equal(finishSignIn(), 'redirect');
+  const back = new URL(browser.replaced[0]);
+  assert.equal(back.searchParams.get('error'), 'access_denied');
+  location.href = back.toString();
+  const returned = source(store, undefined, CALLBACK);
+  assert.equal(returned.web.takeCallback(), 'redirect');
+  const state = await until(returned.changes, 'noWallet');
+  assert.equal(state.status === 'noWallet' && state.signInFailure?.reason, 'declined');
+  assert.equal(store.read(), null);
 });
 
 // A fetch whose first code exchange waits until the test answers it, keeping the signal it was given.
