@@ -811,7 +811,7 @@ AI Wallet runs in desktop Chrome, Edge, Brave and Opera from the [Chrome Web Sto
 
 A site that also ships inside its own iPhone or iPad app, in a `WKWebView` or a hybrid app built on one, gets the web view's step: "Open in TensorPass" alone, a link to `https://tensorpass.app/open?url=` and the page's address, the only path tensorpass.app's `apple-app-site-association` claims for the TensorPass app. The page cannot open the TensorPass app itself, so the host app's native code decides what the link does:
 
-1. Hand the link to iOS. An app that loads every address in its own web view, or cancels the addresses it does not know in `decidePolicyFor`, keeps the link inside the web view, which then shows tensorpass.app's page for a visitor without the app, even when the TensorPass app is installed. Cancel the navigation to `tensorpass.app/open` and call `UIApplication.shared.open` with `.universalLinksOnly`, which opens the TensorPass app when it is installed, and load the link in the web view when iOS answers `false`.
+1. Hand the link to iOS. An app that cancels the navigation and loads the address itself, or cancels the addresses it does not know in `decidePolicyFor`, keeps the link inside the web view, which then shows tensorpass.app's page for a visitor without the app, even when the TensorPass app is installed. Cancel the navigation to `tensorpass.app/open` and call `UIApplication.shared.open` with `.universalLinksOnly`, which opens the TensorPass app when it is installed, and load the link in the web view when iOS answers `false`.
 2. Open the links that ask for a new window. A `WKWebView` drops a `target="_blank"` link when its `WKUIDelegate` has no `webView(_:createWebViewWith:for:windowFeatures:)`, so a link that opens an install page, such as the App Store's, does nothing.
 3. Keep the web view's own user agent. An app that adds Safari's `Version/… Safari/…` to it makes the page read as Safari, and the step then asks the visitor to allow AI Wallet in Safari, which a web view cannot run.
 
@@ -819,7 +819,7 @@ A site that also ships inside its own iPhone or iPad app, in a `WKWebView` or a 
 extension ShopViewController: WKNavigationDelegate, WKUIDelegate {
   // A tapped TensorPass link opens the app, or loads tensorpass.app's page when the app is missing.
   func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
-               decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+               decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
     guard action.navigationType == .linkActivated, let url = action.request.url,
           url.host == "tensorpass.app", url.path == "/open" else { return decisionHandler(.allow) }
     decisionHandler(.cancel)
@@ -837,7 +837,7 @@ extension ShopViewController: WKNavigationDelegate, WKUIDelegate {
 }
 ```
 
-The check of `.linkActivated` lets the fallback's own load through, where the handler would otherwise cancel it again. Set the controller as the web view's `navigationDelegate` and `uiDelegate`, and import WebKit.
+The check of `.linkActivated` lets the fallback's own load through, where the handler would otherwise cancel it again. In Swift 6 mode, a `decisionHandler` without `@MainActor @Sendable` no longer matches WebKit's protocol, and WebKit never calls the method, with only a warning that it "nearly matches". Set the controller as the web view's `navigationDelegate` and `uiDelegate`, and import WebKit.
 
 ## Security and privacy model
 
